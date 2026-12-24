@@ -40,7 +40,27 @@ function harness(options) {
     };
     if (options.partial) delete window.PerformanceObserver;
     if (options.noPlayer) delete Lampa.Player;
-    var context = vm.createContext({window: window, document: document, Lampa: Lampa,
+    state.actions = {};
+    state.storage = options.storage || {};
+    window.localStorage = {
+        getItem: function (k) { return state.storage[k]; },
+        setItem: function (k, v) { state.storage[k] = v; }
+    };
+    window.setTimeout = function (fn) { fn(); };
+    Lampa.SettingsApi = {
+        addComponent: function () {},
+        addParam: function (item) { state.actions[item.param.name.replace('lampa_adblock_dev_', '')] = item.onChange; }
+    };
+    Lampa.Controller = {enabled: function () { return {name: 'settings'}; }, toggle: function () {}};
+    Lampa.Modal = {open: function (m) { state.modal = m; }, close: function () {}};
+    function element() {
+        var box = {};
+        ['css', 'appendTo', 'empty', 'text', 'html', 'find', 'attr'].forEach(function (name) {
+            box[name] = function () { return box; };
+        });
+        return box;
+    }
+    var context = vm.createContext({$: element, window: window, document: document, Lampa: Lampa,
         console: {log: function (message) { state.logs.push(message); }}});
     state.window = window;
     state.document = document;
@@ -60,7 +80,7 @@ test('инициализация только один раз после app.rea
     h.appEvent('ready');
     h.run();
     assert.equal(h.notices.length, 1);
-    assert.match(h.notices[0], /0\.0\.2: OK/);
+    assert.match(h.notices[0], /0\.0\.3: OK/);
     assert.equal(h.player.create.length, 1);
 });
 
@@ -133,4 +153,61 @@ test('внутренний плеер и закрытие сеанса', functio
     h.domEvent('playing', {target: {tagName: 'VIDEO'}, type: 'playing'});
     assert.equal(h.logs.length, length);
     assert.match(h.logs.join('\n'), /PLAYER.*ready/);
+});
+
+test('восстановление, лимит записей и очистка с подтверждением', function () {
+    var key = 'lampa_adblock_dev_log_v1';
+    var data = {};
+    data[key] = Array(5002).join('2026-12-24T00:00:00.000Z [ADBLOCK PLAYER] +1ms S1 external\n');
+    var h = harness({storage: data});
+    h.run();
+    assert.equal(data[key].split('\n').length, 5000);
+    assert.match(data[key], /external/);
+    h.actions.view();
+    assert.match(h.modal.title, /Журнал/);
+    h.actions.clear();
+    h.modal.buttons[0].onSelect();
+    assert.ok(data[key]);
+    h.actions.clear();
+    h.modal.buttons[1].onSelect();
+    assert.equal(data[key], '');
+});
+
+test('последний запуск, переход между QR и отсутствие секретов', function () {
+    var h = harness();
+    var parts = [];
+    h.window.qrcode = function () {
+        return {addData: function (s) { parts.push(s); }, make: function () {},
+            createSvgTag: function () { return '<svg/>'; }};
+    };
+    h.run();
+    h.playerEvent('create', {data: {url: 'SECRET'}});
+    h.playerEvent('create', {data: {vast_url: 'SECRET'}});
+    for (var i = 0; i < 12; i++) h.playerEvent('ready');
+    h.playerEvent('external');
+    h.actions.recent();
+    assert.match(parts[0], /S2 create/);
+    assert.doesNotMatch(parts[0], /S1|SECRET/);
+    h.modal.buttons[1].onSelect();
+    assert.match(parts[1], /2\//);
+    h.actions.qr();
+    assert.match(parts[2], /INIT/);
+    assert.ok(parts.every(function (s) { return s.length < 400 && /^[\x0a\x20-\x7e]+$/.test(s); }));
+});
+
+test('TXT в UTF-8 и отказ при недоступном скачивании', async function () {
+    var h = harness();
+    h.run();
+    h.actions.txt();
+    assert.match(h.notices.at(-1), /недоступна/);
+    var blob;
+    var file;
+    h.window.Blob = Blob;
+    h.window.URL = {createObjectURL: function (b) { blob = b; return 'blob:test'; }, revokeObjectURL: function () {}};
+    h.document.body.appendChild = function () {};
+    h.document.createElement = function () { return {download: '', click: function () { file = this.download; }}; };
+    h.actions.txt();
+    assert.match(file, /^lampa-adblock-.*\.txt$/);
+    assert.match(await blob.text(), /пассивная диагностика/);
+    assert.match(h.notices.at(-1), /Запрошена/);
 });
