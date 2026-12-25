@@ -80,7 +80,7 @@ test('инициализация только один раз после app.rea
     h.appEvent('ready');
     h.run();
     assert.equal(h.notices.length, 1);
-    assert.match(h.notices[0], /0\.0\.4: OK/);
+    assert.match(h.notices[0], /0\.0\.5: OK/);
     assert.equal(h.player.create.length, 1);
 });
 
@@ -173,26 +173,11 @@ test('восстановление, лимит записей и очистка 
     assert.equal(data[key], '');
 });
 
-test('последний запуск, переход между QR и отсутствие секретов', function () {
+test('QR удален из меню', function () {
     var h = harness();
-    var parts = [];
-    h.window.qrcode = function () {
-        return {addData: function (s) { parts.push(s); }, make: function () {},
-            createSvgTag: function () { return '<svg/>'; }};
-    };
     h.run();
-    h.playerEvent('create', {data: {url: 'SECRET'}});
-    h.playerEvent('create', {data: {vast_url: 'SECRET'}});
-    for (var i = 0; i < 12; i++) h.playerEvent('ready');
-    h.playerEvent('external');
-    h.actions.recent();
-    assert.match(parts[0], /S2 create/);
-    assert.doesNotMatch(parts[0], /S1|SECRET/);
-    h.modal.buttons[1].onSelect();
-    assert.match(parts[1], /2\//);
-    h.actions.qr();
-    assert.match(parts[2], /INIT/);
-    assert.ok(parts.every(function (s) { return s.length < 400 && /^[\x0a\x20-\x7e]+$/.test(s); }));
+    assert.equal(h.actions.qr, undefined);
+    assert.equal(h.actions.recent, undefined);
 });
 
 test('TXT безопасно отключен после аварии Android', function () {
