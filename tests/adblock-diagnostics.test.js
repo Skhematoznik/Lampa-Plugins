@@ -80,7 +80,7 @@ test('инициализация только один раз после app.rea
     h.appEvent('ready');
     h.run();
     assert.equal(h.notices.length, 1);
-    assert.match(h.notices[0], /0\.0\.3: OK/);
+    assert.match(h.notices[0], /0\.0\.4: OK/);
     assert.equal(h.player.create.length, 1);
 });
 
@@ -195,19 +195,11 @@ test('последний запуск, переход между QR и отсу�
     assert.ok(parts.every(function (s) { return s.length < 400 && /^[\x0a\x20-\x7e]+$/.test(s); }));
 });
 
-test('TXT в UTF-8 и отказ при недоступном скачивании', async function () {
+test('TXT безопасно отключен после аварии Android', function () {
     var h = harness();
     h.run();
+    h.document.createElement = function () { assert.fail('native download must not be invoked'); };
+    h.window.Blob = function () { assert.fail('Blob must not be created'); };
     h.actions.txt();
-    assert.match(h.notices.at(-1), /недоступна/);
-    var blob;
-    var file;
-    h.window.Blob = Blob;
-    h.window.URL = {createObjectURL: function (b) { blob = b; return 'blob:test'; }, revokeObjectURL: function () {}};
-    h.document.body.appendChild = function () {};
-    h.document.createElement = function () { return {download: '', click: function () { file = this.download; }}; };
-    h.actions.txt();
-    assert.match(file, /^lampa-adblock-.*\.txt$/);
-    assert.match(await blob.text(), /пассивная диагностика/);
-    assert.match(h.notices.at(-1), /Запрошена/);
+    assert.match(h.notices.at(-1), /TXT временно недоступен/);
 });
