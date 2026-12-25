@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '0.0.4';
+    var VERSION = '0.0.5';
     var started = Date.now();
     var session = 0;
     var sessionStarted = 0;
@@ -73,35 +73,7 @@
     }
 
     function download() {
-        notify('TXT временно недоступен: ошибка загрузчика Android. Используйте QR-код');
-    }
-
-    // Короткие ASCII-метки одинаково читаются разными сканерами.
-    function compact(line) {
-        return line.slice(11).replace(/Z \[ADBLOCK /, ' ').replace(']', '')
-            .replace('пассивная диагностика', 'diagnostics').replace('недоступно', 'unavailable')
-            .replace('вне сеанса', 'outside').replace('сеанс', 'session')
-            .replace('заставка preroll появилась', 'preroll-on')
-            .replace('заставка preroll исчезла', 'preroll-off')
-            .replace('вызван внешний плеер', 'handoff')
-            .replace('Lampa в фоне', 'background').replace('Lampa на экране', 'foreground')
-            .replace('есть', 'yes').replace('нет', 'no').replace('да', 'yes')
-            .replace(/[^ -~]/g, '?');
-    }
-
-    function pages(lines) {
-        var result = [];
-        var part = '';
-        lines.forEach(function (line) {
-            var next = compact(line) + '\n';
-            if (part && part.length + next.length > 360) {
-                result.push(part);
-                part = '';
-            }
-            part += next;
-        });
-        if (part) result.push(part);
-        return result;
+        notify('TXT временно недоступен: ошибка загрузчика Android. Экспорт пока отключен');
     }
 
     function dialog(title, box, buttons) {
@@ -115,44 +87,18 @@
             buttons: buttons, buttons_position: 'outside', onBack: close});
     }
 
-    function showJournal(qr, recent) {
+    function showJournal() {
         if (!rows.length) return notify('Журнал пуст');
         var lines = rows.slice();
-        if (recent) {
-            for (var i = lines.length - 1; i >= 0; i--) {
-                if (/\[ADBLOCK PLAYER\].* create;/.test(lines[i])) {
-                    lines = lines.slice(i);
-                    break;
-                }
-            }
-        }
-        var parts = qr ? pages(lines) : lines;
-        var count = qr ? parts.length : Math.ceil(lines.length / 8);
-        var index = qr ? 0 : count - 1;
+        var count = Math.ceil(lines.length / 8);
+        var index = count - 1;
         var box = $('<div></div>');
         var label = $('<div></div>').css('text-align', 'center').appendTo(box);
         var content = $('<div></div>').appendTo(box);
         function render() {
             label.text((index + 1) + ' / ' + count);
-            content.empty();
-            if (!qr) {
-                content.css({'white-space': 'pre-wrap', 'font-size': '0.8em'})
-                    .text(lines.slice(index * 8, index * 8 + 8).join('\n'));
-                return;
-            }
-            try {
-                var code = window.qrcode(0, 'M');
-                code.addData('Lampa ' + VERSION + ' UTC ' + (index + 1) + '/' + count + '\n' + parts[index], 'Byte');
-                code.make();
-                content.css({width: '52vh', height: '52vh', margin: 'auto', background: 'white'})
-                    .html(code.createSvgTag({cellSize: 6, margin: 24}));
-                var svg = content.find('svg');
-                if (!svg.attr('viewBox') && svg.attr('width')) {
-                    var side = parseInt(svg.attr('width'), 10);
-                    svg.attr('viewBox', '0 0 ' + side + ' ' + side);
-                }
-                svg.css({width: '100%', height: '100%'});
-            } catch (ignore) { content.text('QR недоступен. Используйте просмотр журнала или TXT'); }
+            content.css({'white-space': 'pre-wrap', 'font-size': '0.8em'})
+                .text(lines.slice(index * 8, index * 8 + 8).join('\n'));
         }
         render();
         var buttons = [];
@@ -160,7 +106,7 @@
             buttons.push({name: 'Назад', onSelect: function () { if (index > 0) { index--; render(); } }});
             buttons.push({name: 'Далее', onSelect: function () { if (index + 1 < count) { index++; render(); } }});
         }
-        dialog('Lampa AdBlock ' + VERSION + ' · ' + (qr ? 'QR' : 'Журнал'), box, buttons);
+        dialog('Lampa AdBlock ' + VERSION + ' · Журнал', box, buttons);
     }
 
     function setupMenu() {
@@ -173,9 +119,7 @@
                     try { callback(); } catch (ignore) { notify('Не удалось выполнить действие'); }
                 }});
         }
-        action('view', 'Просмотреть журнал', function () { showJournal(false); });
-        action('recent', 'QR-код последнего запуска', function () { showJournal(true, true); });
-        action('qr', 'QR-коды всего журнала', function () { showJournal(true, false); });
+        action('view', 'Просмотреть журнал', function () { showJournal(); });
         action('txt', 'Сохранить журнал в TXT', download);
         action('size', 'Состояние журнала · ' + VERSION, function () {
             flush();
