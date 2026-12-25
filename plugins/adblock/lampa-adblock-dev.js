@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '0.0.3';
+    var VERSION = '0.0.4';
     var started = Date.now();
     var session = 0;
     var sessionStarted = 0;
@@ -73,25 +73,7 @@
     }
 
     function download() {
-        if (!rows.length) return notify('Журнал пуст');
-        var url;
-        var link;
-        try {
-            var blob = new window.Blob([rows.join('\n') + '\n'], {type: 'text/plain;charset=utf-8'});
-            link = document.createElement('a');
-            if (!('download' in link)) throw new Error();
-            url = window.URL.createObjectURL(blob);
-            link.href = url;
-            link.download = 'lampa-adblock-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt';
-            document.body.appendChild(link);
-            link.click();
-            notify('Запрошена загрузка TXT. Проверьте папку Download');
-        } catch (ignore) {
-            notify('Загрузка недоступна. Используйте QR-код');
-        } finally {
-            if (link && link.parentNode) link.parentNode.removeChild(link);
-            if (url) window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 60000);
-        }
+        notify('TXT временно недоступен: ошибка загрузчика Android. Используйте QR-код');
     }
 
     // Короткие ASCII-метки одинаково читаются разными сканерами.
