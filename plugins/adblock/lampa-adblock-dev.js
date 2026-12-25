@@ -1,7 +1,7 @@
 (function () {
     'use strict';
 
-    var VERSION = '0.0.5';
+    var VERSION = '0.0.6';
     var started = Date.now();
     var session = 0;
     var sessionStarted = 0;
@@ -73,7 +73,15 @@
     }
 
     function download() {
-        notify('TXT временно недоступен: ошибка загрузчика Android. Экспорт пока отключен');
+        if (!rows.length) return notify('Журнал пуст');
+        flush();
+        if (!persistent) return notify('Не удалось сохранить журнал. Резервная копия не подготовлена');
+        dialog('Экспорт журнала через резервную копию', $('<div></div>').text(
+            'Подготовлено записей: ' + rows.length + '. ' +
+            'Откройте настройки Android-клиента Lampa и выполните сохранение настроек. ' +
+            'Скопируйте резервную копию хранилища из Documents/LAMPA на флешку. ' +
+            'На компьютере извлеките журнал скриптом Export-LampaAdBlockLog.ps1. ' +
+            'Не отправляйте резервную копию целиком: она может содержать данные аккаунта.'), []);
     }
 
     function dialog(title, box, buttons) {
@@ -120,7 +128,7 @@
                 }});
         }
         action('view', 'Просмотреть журнал', function () { showJournal(); });
-        action('txt', 'Сохранить журнал в TXT', download);
+        action('txt', 'Подготовить экспорт журнала', download);
         action('size', 'Состояние журнала · ' + VERSION, function () {
             flush();
             notify(rows.length + ' / 5000 записей, ' + Math.ceil(total / 1024) + ' КБ · ' +
