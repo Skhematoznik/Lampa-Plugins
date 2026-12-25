@@ -80,7 +80,7 @@ test('инициализация только один раз после app.rea
     h.appEvent('ready');
     h.run();
     assert.equal(h.notices.length, 1);
-    assert.match(h.notices[0], /0\.0\.5: OK/);
+    assert.match(h.notices[0], /0\.0\.6: OK/);
     assert.equal(h.player.create.length, 1);
 });
 
@@ -180,11 +180,12 @@ test('QR удален из меню', function () {
     assert.equal(h.actions.recent, undefined);
 });
 
-test('TXT безопасно отключен после аварии Android', function () {
+test('подготовка резервной копии без аварийного загрузчика', function () {
     var h = harness();
     h.run();
     h.document.createElement = function () { assert.fail('native download must not be invoked'); };
     h.window.Blob = function () { assert.fail('Blob must not be created'); };
     h.actions.txt();
-    assert.match(h.notices.at(-1), /TXT временно недоступен/);
+    assert.match(h.modal.title, /Экспорт журнала через резервную копию/);
+    assert.match(h.storage.lampa_adblock_dev_log_v1, /0\.0\.6: OK/);
 });
